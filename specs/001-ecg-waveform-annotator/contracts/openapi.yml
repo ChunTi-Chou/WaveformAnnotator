@@ -1,0 +1,566 @@
+openapi: 3.0.3
+info:
+  title: ECG Waveform Annotator API
+  description: RESTful API for uploading, visualizing, and annotating ECG time-series data
+  version: 1.0.0
+  contact:
+    name: ECG Annotator Team
+servers:
+  - url: http://localhost:8000
+    description: Local development server
+  - url: https://api.ecg-annotator.example.com
+    description: Production server
+
+tags:
+  - name: Authentication
+    description: User authentication endpoints
+  - name: ECG Data
+    description: ECG signal upload and retrieval
+  - name: Annotations
+    description: Waveform annotation management
+
+paths:
+  /api/auth/login:
+    post:
+      tags:
+        - Authentication
+      summary: Authenticate user
+      description: Login with username and password (admin/admin for MVP)
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - username
+                - password
+              properties:
+                username:
+                  type: string
+                  example: admin
+                password:
+                  type: string
+                  format: password
+                  example: admin
+      responses:
+        '200':
+          description: Login successful
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+                example: session_id=abc123; Path=/; HttpOnly
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401':
+          description: Unauthorized - Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/auth/logout:
+    post:
+      tags:
+        - Authentication
+      summary: Logout user
+      description: End current session and clear session data
+      operationId: logout
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: Logout successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Logged out successfully
+        '401':
+          description: Unauthorized - No active session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/auth/status:
+    get:
+      tags:
+        - Authentication
+      summary: Check authentication status
+      description: Verify if user is currently authenticated
+      operationId: authStatus
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: Authentication status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  is_authenticated:
+                    type: boolean
+                  username:
+                    type: string
+                    example: admin
+
+  /api/ecg/example:
+    get:
+      tags:
+        - ECG Data
+      summary: Get example ECG data
+      description: Retrieve bundled example ECG data with metadata
+      operationId: getExample
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: Example data retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ECGSignal'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/ecg/upload:
+    post:
+      tags:
+        - ECG Data
+      summary: Upload ECG data file
+      description: Upload a .txt file containing time-series ECG data (one value per line)
+      operationId: uploadECG
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Text file with one numeric value per line
+                sampling_rate:
+                  type: integer
+                  minimum: 1
+                  maximum: 10000
+                  default: 250
+                  description: Sampling rate in Hz
+      responses:
+        '201':
+          description: File uploaded and processed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ECGSignal'
+        '400':
+          description: Bad request - Invalid file format or content
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Payload too large - File exceeds 10MB limit
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/ecg/current:
+    get:
+      tags:
+        - ECG Data
+      summary: Get current ECG data
+      description: Retrieve ECG data for current session
+      operationId: getCurrentECG
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: Current ECG data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ECGSignal'
+        '404':
+          description: No ECG data uploaded yet
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/ecg/sampling-rate:
+    put:
+      tags:
+        - ECG Data
+      summary: Update sampling rate
+      description: Modify the sampling rate for current ECG data
+      operationId: updateSamplingRate
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - sampling_rate
+              properties:
+                sampling_rate:
+                  type: integer
+                  minimum: 1
+                  maximum: 10000
+                  example: 500
+      responses:
+        '200':
+          description: Sampling rate updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ECGSignal'
+        '400':
+          description: Bad request - Invalid sampling rate
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No ECG data to update
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/annotations:
+    get:
+      tags:
+        - Annotations
+      summary: List all annotations
+      description: Get all annotations for current session
+      operationId: listAnnotations
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: List of annotations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Annotation'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    post:
+      tags:
+        - Annotations
+      summary: Create annotation
+      description: Add a new annotation marker at specified timestamp
+      operationId: createAnnotation
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - timestamp
+              properties:
+                timestamp:
+                  type: number
+                  format: float
+                  minimum: 0
+                  example: 1.5
+                  description: Time position in seconds
+      responses:
+        '201':
+          description: Annotation created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Annotation'
+        '400':
+          description: Bad request - Invalid timestamp or max annotations reached
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No ECG data loaded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/annotations/{id}:
+    delete:
+      tags:
+        - Annotations
+      summary: Delete annotation
+      description: Remove an annotation by ID
+      operationId: deleteAnnotation
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Annotation ID
+      responses:
+        '200':
+          description: Annotation deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Annotation deleted
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Annotation not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/annotations/export:
+    get:
+      tags:
+        - Annotations
+      summary: Export annotations as CSV
+      description: Download all annotations as CSV file
+      operationId: exportAnnotations
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: CSV file with annotations
+          content:
+            text/csv:
+              schema:
+                type: string
+                example: |
+                  timestamp
+                  0.125
+                  0.456
+                  1.234
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+                example: attachment; filename="annotations.csv"
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No annotations to export
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: session_id
+
+  schemas:
+    LoginResponse:
+      type: object
+      properties:
+        message:
+          type: string
+          example: Login successful
+        username:
+          type: string
+          example: admin
+
+    ECGSignal:
+      type: object
+      required:
+        - data
+        - sampling_rate
+        - duration
+        - filename
+      properties:
+        data:
+          type: array
+          items:
+            type: number
+            format: float
+          minItems: 10
+          maxItems: 1000000
+          description: ECG amplitude values in millivolts
+          example: [0.05, 0.12, 0.18, 0.25, 0.30]
+        sampling_rate:
+          type: integer
+          minimum: 1
+          maximum: 10000
+          example: 250
+          description: Samples per second (Hz)
+        duration:
+          type: number
+          format: float
+          example: 4.0
+          description: Signal duration in seconds
+        filename:
+          type: string
+          maxLength: 255
+          example: ecg_data.txt
+          description: Original filename
+        is_example:
+          type: boolean
+          example: false
+          description: Whether this is example data
+        uploaded_at:
+          type: string
+          format: date-time
+          example: "2025-10-28T10:30:00Z"
+
+    Annotation:
+      type: object
+      required:
+        - id
+        - timestamp
+        - data_index
+        - amplitude
+      properties:
+        id:
+          type: integer
+          example: 1
+          description: Unique annotation identifier
+        timestamp:
+          type: number
+          format: float
+          example: 1.5
+          description: Time position in seconds
+        data_index:
+          type: integer
+          example: 375
+          description: Index in ECG data array
+        amplitude:
+          type: number
+          format: float
+          example: 0.42
+          description: ECG amplitude at this point (mV)
+        created_at:
+          type: string
+          format: date-time
+          example: "2025-10-28T10:35:22Z"
+
+    Error:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: object
+          required:
+            - code
+            - message
+          properties:
+            code:
+              type: string
+              example: INVALID_CREDENTIALS
+              description: Error code for programmatic handling
+            message:
+              type: string
+              example: Invalid username or password
+              description: Human-readable error message
+
+    ValidationError:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: object
+          required:
+            - code
+            - message
+          properties:
+            code:
+              type: string
+              example: INVALID_FILE_CONTENT
+            message:
+              type: string
+              example: File contains invalid numeric values
+            details:
+              type: object
+              description: Additional validation error details
+              properties:
+                invalid_lines:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      line:
+                        type: integer
+                      value:
+                        type: string
+                total_errors:
+                  type: integer

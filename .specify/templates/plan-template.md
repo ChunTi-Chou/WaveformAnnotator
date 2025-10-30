@@ -31,7 +31,15 @@
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-[Gates determined based on constitution file]
+Verify compliance with `.specify/memory/constitution.md` principles:
+
+- ✅ **Interactive User Experience**: UI provides <200ms feedback for all interactions
+- ✅ **API-First Backend**: Clear, versioned APIs with OpenAPI documentation
+- ✅ **Component-Based Frontend**: Modern framework (React/Vue/Svelte/Angular) with modular components
+- ✅ **Essential Testing**: Contract tests for APIs + integration tests for user workflows + unit tests for validation
+- ✅ **Data Validation**: Client & server-side validation for all user inputs
+
+*Mark any principle as ⚠️ if requires justification or TODO if not yet addressed.*
 
 ## Project Structure
 

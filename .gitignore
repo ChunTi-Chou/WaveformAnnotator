@@ -1,0 +1,47 @@
+# Ignore github specific files
+.github/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+.venv/
+pip-wheel-metadata/
+.eggs/
+*.egg-info/
+*.egg
+dist/
+*.log
+
+# Node
+node_modules/
+.npm/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+package-lock.json
+/build
+
+# IDE / OS
+.vscode/
+.idea/
+*.DS_Store
+Thumbs.db
+*.swp
+*.tmp
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Coverage and test artifacts
+coverage/
+.pytest_cache/
+.coverage
+htmlcov/
+
